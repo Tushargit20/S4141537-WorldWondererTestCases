@@ -183,7 +183,7 @@ public class FlightSearch {
         LocalDate departureDate = LocalDate.parse(departureDateStr, DATE_FORMAT);
         LocalDate returnDate = LocalDate.parse(returnDateStr, DATE_FORMAT);
         
-        // Return date should be on or after departure date
+        // Return date should be on or after
         return !returnDate.isBefore(departureDate);
     }
     
