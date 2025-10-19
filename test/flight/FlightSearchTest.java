@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 /**
  * JUnit test class for FlightSearch functionality.
  * Tests all 11 conditions with boundary value testing.
+ * Each test validates both the return value and attribute initialization.
  * 
  * @author Student
  * @version 1.0
@@ -28,7 +29,7 @@ public class FlightSearchTest {
     public void setUp() {
         flightSearch = new FlightSearch();
         
-        // Generate valid future dates dynamically
+        // Generate valid future dates dynamically to avoid date-related test failures
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         LocalDate dayAfterTomorrow = LocalDate.now().plusDays(2);
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -44,11 +45,11 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC01: Total Passenger Count - Boundary Values")
     public void testTotalPassengerCount() {
-        // Test Data 1: Minimum boundary (0 passengers - invalid)
+        // Test Data 1: Minimum boundary - 1 (0 passengers - invalid)
         boolean result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            0, 0, 0  // Total: 0 - invalid
+            0, 0, 0  // Total: 0 - below minimum
         );
         assertFalse(result, "Should reject 0 total passengers");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
@@ -57,7 +58,7 @@ public class FlightSearchTest {
         result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            5, 3, 2  // Total: 10 - invalid
+            5, 3, 2  // Total: 10 - above maximum
         );
         assertFalse(result, "Should reject 10 total passengers");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
@@ -72,7 +73,7 @@ public class FlightSearchTest {
     public void testChildrenSeatingRestrictions() {
         // Test Data 1: Child in emergency row (invalid)
         boolean result = flightSearch.runFlightSearch(
-            validFutureDate, "syd", true,  // Emergency row
+            validFutureDate, "syd", true,  // Emergency row = true
             validReturnDate, "mel", "economy",
             1, 1, 0  // 1 adult, 1 child
         );
@@ -98,7 +99,7 @@ public class FlightSearchTest {
     public void testInfantSeatingRestrictions() {
         // Test Data 1: Infant in emergency row (invalid)
         boolean result = flightSearch.runFlightSearch(
-            validFutureDate, "syd", true,  // Emergency row
+            validFutureDate, "syd", true,  // Emergency row = true
             validReturnDate, "mel", "economy",
             1, 0, 1  // 1 adult, 1 infant
         );
@@ -122,24 +123,24 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC04: Child to Adult Ratio")
     public void testChildToAdultRatio() {
-        // Test Data 1: 2 children per adult (valid boundary)
+        // Test Data 1: Exactly 2 children per adult (valid boundary)
         boolean result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            2, 4, 0  // 2 adults, 4 children (ratio 2:1)
+            2, 4, 0  // 2 adults, 4 children (ratio exactly 2:1)
         );
         assertTrue(result, "Should accept 2 children per adult");
-        assertEquals(2, flightSearch.getAdultPassengerCount());
-        assertEquals(4, flightSearch.getChildPassengerCount());
+        assertEquals(2, flightSearch.getAdultPassengerCount(), "Adult count should be initialized");
+        assertEquals(4, flightSearch.getChildPassengerCount(), "Child count should be initialized");
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 2: More than 2 children per adult (invalid)
         result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            1, 3, 0  // 1 adult, 3 children (ratio 3:1)
+            1, 3, 0  // 1 adult, 3 children (ratio 3:1 - exceeds limit)
         );
         assertFalse(result, "Should reject more than 2 children per adult");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
@@ -152,24 +153,24 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC05: Infant to Adult Ratio")
     public void testInfantToAdultRatio() {
-        // Test Data 1: 1 infant per adult (valid boundary)
+        // Test Data 1: Exactly 1 infant per adult (valid boundary)
         boolean result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            2, 0, 2  // 2 adults, 2 infants (ratio 1:1)
+            2, 0, 2  // 2 adults, 2 infants (ratio exactly 1:1)
         );
         assertTrue(result, "Should accept 1 infant per adult");
-        assertEquals(2, flightSearch.getAdultPassengerCount());
-        assertEquals(2, flightSearch.getInfantPassengerCount());
+        assertEquals(2, flightSearch.getAdultPassengerCount(), "Adult count should be initialized");
+        assertEquals(2, flightSearch.getInfantPassengerCount(), "Infant count should be initialized");
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 2: More than 1 infant per adult (invalid)
         result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "mel", "economy",
-            1, 0, 2  // 1 adult, 2 infants (ratio 2:1)
+            1, 0, 2  // 1 adult, 2 infants (ratio 2:1 - exceeds limit)
         );
         assertFalse(result, "Should reject more than 1 infant per adult");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
@@ -182,29 +183,29 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC06: Departure Date Not in Past")
     public void testDepartureDateNotInPast() {
-        // Test Data 1: Yesterday's date (invalid)
+        // Test Data 1: Yesterday's date (invalid - in the past)
         LocalDate yesterday = LocalDate.now().minusDays(1);
         String pastDate = yesterday.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         
         boolean result = flightSearch.runFlightSearch(
-            pastDate, "syd", false,  // Past date
+            pastDate, "syd", false,  // Past departure date
             validReturnDate, "mel", "economy",
             1, 0, 0
         );
         assertFalse(result, "Should reject past departure date");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
         
-        // Test Data 2: Today's date (valid boundary)
+        // Test Data 2: Today's date (valid boundary - acceptable)
         String todayDate = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         String futureReturn = LocalDate.now().plusDays(1).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         
         result = flightSearch.runFlightSearch(
-            todayDate, "syd", false,  // Today
+            todayDate, "syd", false,  // Today as departure
             futureReturn, "mel", "economy",
             1, 0, 0
         );
         assertTrue(result, "Should accept today as departure date");
-        assertEquals(todayDate, flightSearch.getDepartureDate());
+        assertEquals(todayDate, flightSearch.getDepartureDate(), "Today's date should be initialized");
     }
     
     /**
@@ -214,22 +215,22 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC07: Date Format Validation")
     public void testDateFormatValidation() {
-        // Test Data 1: Invalid format (MM/DD/YYYY)
+        // Test Data 1: Invalid day (32nd day doesn't exist in any month)
         boolean result = flightSearch.runFlightSearch(
-            "12/25/2025", "syd", false,  // Wrong format
+            "32/01/2026", "syd", false,  // Invalid - day 32 doesn't exist
             validReturnDate, "mel", "economy",
             1, 0, 0
         );
-        assertFalse(result, "Should reject invalid date format");
+        assertFalse(result, "Should reject invalid day (32)");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
         
-        // Test Data 2: Invalid date (29/02/2026 - non-leap year)
+        // Test Data 2: Invalid date (31st April - April only has 30 days)
         result = flightSearch.runFlightSearch(
-            "29/02/2026", "syd", false,  // Invalid date
-            "01/03/2026", "mel", "economy",
+            "31/04/2026", "syd", false,  // Invalid - April has only 30 days
+            "01/05/2026", "mel", "economy",
             1, 0, 0
         );
-        assertFalse(result, "Should reject invalid date (29/02 in non-leap year)");
+        assertFalse(result, "Should reject 31st April (April has only 30 days)");
         assertNull(flightSearch.getDepartureDate(), "Attributes should not be initialized on failure");
     }
     
@@ -240,17 +241,17 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC08: Return Date After Departure")
     public void testReturnDateAfterDeparture() {
-        // Test Data 1: Return same as departure (valid boundary)
+        // Test Data 1: Same day return (valid boundary - acceptable)
         boolean result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validFutureDate, "mel", "economy",  // Same day return
             1, 0, 0
         );
         assertTrue(result, "Should accept same-day return");
-        assertEquals(validFutureDate, flightSearch.getReturnDate());
+        assertEquals(validFutureDate, flightSearch.getReturnDate(), "Same-day return should be initialized");
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 2: Return before departure (invalid)
         LocalDate futureDate = LocalDate.now().plusDays(5);
@@ -259,8 +260,8 @@ public class FlightSearchTest {
         String earlierDateStr = earlierDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         
         result = flightSearch.runFlightSearch(
-            futureDateStr, "syd", false,
-            earlierDateStr, "mel", "economy",  // Return before departure
+            futureDateStr, "syd", false,  // Later departure
+            earlierDateStr, "mel", "economy",  // Earlier return - invalid
             1, 0, 0
         );
         assertFalse(result, "Should reject return date before departure");
@@ -281,18 +282,18 @@ public class FlightSearchTest {
             1, 0, 0
         );
         assertTrue(result, "Should accept 'premium economy' class");
-        assertEquals("premium economy", flightSearch.getSeatingClass());
+        assertEquals("premium economy", flightSearch.getSeatingClass(), "Seating class should be initialized");
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
-        // Test Data 2: Invalid seating class
+        // Test Data 2: Invalid seating class - "executive"
         result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
-            validReturnDate, "mel", "executive",  // Invalid class
+            validReturnDate, "mel", "executive",  // Invalid class name
             1, 0, 0
         );
-        assertFalse(result, "Should reject invalid seating class");
+        assertFalse(result, "Should reject invalid seating class 'executive'");
         assertNull(flightSearch.getSeatingClass(), "Attributes should not be initialized on failure");
     }
     
@@ -305,21 +306,21 @@ public class FlightSearchTest {
     public void testEmergencyRowOnlyInEconomy() {
         // Test Data 1: Emergency row in economy (valid)
         boolean result = flightSearch.runFlightSearch(
-            validFutureDate, "syd", true,  // Emergency row
+            validFutureDate, "syd", true,  // Emergency row requested
             validReturnDate, "mel", "economy",  // Economy class
             1, 0, 0
         );
-        assertTrue(result, "Should accept emergency row in economy");
-        assertTrue(flightSearch.isEmergencyRowSeating());
-        assertEquals("economy", flightSearch.getSeatingClass());
+        assertTrue(result, "Should accept emergency row in economy class");
+        assertTrue(flightSearch.isEmergencyRowSeating(), "Emergency row should be set");
+        assertEquals("economy", flightSearch.getSeatingClass(), "Economy class should be set");
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 2: Emergency row in business class (invalid)
         result = flightSearch.runFlightSearch(
-            validFutureDate, "syd", true,  // Emergency row
-            validReturnDate, "mel", "business",  // Business class
+            validFutureDate, "syd", true,  // Emergency row requested
+            validReturnDate, "mel", "business",  // Business class - invalid combo
             1, 0, 0
         );
         assertFalse(result, "Should reject emergency row in non-economy class");
@@ -333,22 +334,22 @@ public class FlightSearchTest {
     @Test
     @DisplayName("TC11: Airport Code Validation")
     public void testAirportCodeValidation() {
-        // Test Data 1: Invalid airport code
+        // Test Data 1: Invalid airport code - "jfk" not in list
         boolean result = flightSearch.runFlightSearch(
-            validFutureDate, "jfk", false,  // Invalid airport
+            validFutureDate, "jfk", false,  // Invalid airport code
             validReturnDate, "mel", "economy",
             1, 0, 0
         );
-        assertFalse(result, "Should reject invalid airport code");
+        assertFalse(result, "Should reject invalid airport code 'jfk'");
         assertNull(flightSearch.getDepartureAirportCode(), "Attributes should not be initialized on failure");
         
         // Test Data 2: Same departure and destination (invalid)
         result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
-            validReturnDate, "syd", "economy",  // Same airport
+            validReturnDate, "syd", "economy",  // Same as departure
             1, 0, 0
         );
-        assertFalse(result, "Should reject same departure and destination");
+        assertFalse(result, "Should reject same departure and destination airport");
         assertNull(flightSearch.getDepartureAirportCode(), "Attributes should not be initialized on failure");
     }
     
@@ -363,7 +364,7 @@ public class FlightSearchTest {
         boolean result = flightSearch.runFlightSearch(
             validFutureDate, "syd", false,
             validReturnDate, "lax", "economy",
-            2, 3, 1  // 2 adults, 3 children, 1 infant
+            2, 3, 1  // 2 adults, 3 children (within ratio), 1 infant (within ratio)
         );
         assertTrue(result, "Should accept all valid inputs - combination 1");
         assertEquals(validFutureDate, flightSearch.getDepartureDate());
@@ -377,47 +378,53 @@ public class FlightSearchTest {
         assertEquals(1, flightSearch.getInfantPassengerCount());
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 2: Business class with adults only
         result = flightSearch.runFlightSearch(
             validFutureDate, "mel", false,
             validReturnDate, "cdg", "business",
-            3, 0, 0  // 3 adults only
+            3, 0, 0  // 3 adults only (no restrictions)
         );
         assertTrue(result, "Should accept all valid inputs - combination 2");
         assertEquals("mel", flightSearch.getDepartureAirportCode());
         assertEquals("cdg", flightSearch.getDestinationAirportCode());
         assertEquals("business", flightSearch.getSeatingClass());
         assertEquals(3, flightSearch.getAdultPassengerCount());
+        assertEquals(0, flightSearch.getChildPassengerCount());
+        assertEquals(0, flightSearch.getInfantPassengerCount());
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 3: Premium economy with children
         result = flightSearch.runFlightSearch(
             validFutureDate, "del", false,
             validReturnDate, "pvg", "premium economy",
-            2, 2, 0  // 2 adults, 2 children
+            2, 2, 0  // 2 adults, 2 children (ratio 1:1, within limit)
         );
         assertTrue(result, "Should accept all valid inputs - combination 3");
         assertEquals("del", flightSearch.getDepartureAirportCode());
         assertEquals("pvg", flightSearch.getDestinationAirportCode());
         assertEquals("premium economy", flightSearch.getSeatingClass());
+        assertEquals(2, flightSearch.getAdultPassengerCount());
+        assertEquals(2, flightSearch.getChildPassengerCount());
         
         // Reset for next test
-        flightSearch = new FlightSearch();
+        setUp();
         
         // Test Data 4: First class with adults only
         result = flightSearch.runFlightSearch(
             validFutureDate, "doh", false,
             validReturnDate, "syd", "first",
-            2, 0, 0  // 2 adults in first class
+            2, 0, 0  // 2 adults in first class (no children/infants)
         );
         assertTrue(result, "Should accept all valid inputs - combination 4");
         assertEquals("doh", flightSearch.getDepartureAirportCode());
         assertEquals("syd", flightSearch.getDestinationAirportCode());
         assertEquals("first", flightSearch.getSeatingClass());
         assertEquals(2, flightSearch.getAdultPassengerCount());
+        assertEquals(0, flightSearch.getChildPassengerCount());
+        assertEquals(0, flightSearch.getInfantPassengerCount());
     }
 }
